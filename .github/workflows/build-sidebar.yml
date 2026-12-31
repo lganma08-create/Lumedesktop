@@ -12,11 +12,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build LumeShell, LumeGlass and Sidebar unit test
+      - name: Build LumeShell and LumeGlass
         shell: cmd
         run: |
           call Build.cmd
-          if errorlevel 1 exit /b 1
+
+      - name: Build and run Sidebar unit test
+        shell: cmd
+        run: |
           set "LOCATOR=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
           for /f "usebackq tokens=*" %%I in (`"%LOCATOR%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%I"
           call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
@@ -27,7 +30,6 @@ jobs:
           if errorlevel 1 exit /b 1
           popd
           "build-artifacts\native-rebuild\settings-shell\lume-sidebar-model-test.exe"
-          if errorlevel 1 exit /b 1
 
       - name: Upload built binaries
         uses: actions/upload-artifact@v4

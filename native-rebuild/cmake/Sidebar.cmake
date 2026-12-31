@@ -4,7 +4,7 @@ add_library(lume-sidebar-core STATIC
   core/sidebar/sidebar_model.cpp)
 target_include_directories(lume-sidebar-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(lume-sidebar-core PUBLIC cxx_std_17)
-target_link_libraries(lume-sidebar-core PUBLIC lume-widget-core)
+target_link_libraries(lume-sidebar-core PUBLIC lume-dock-core)
 lume_enable_native_warnings(lume-sidebar-core)
 
 add_library(lume-sidebar-runtime STATIC
