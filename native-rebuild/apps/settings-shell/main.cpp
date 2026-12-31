@@ -24,6 +24,7 @@
 #include "apps/settings-shell/desktop_icons/desktop_icons_page.h"
 #include "apps/settings-shell/mouse/mouse_appearance_page.h"
 #include "apps/settings-shell/mouse/midnight_process.h"
+#include "apps/settings-shell/mouse/shorekeeper_process.h"
 #include "apps/settings-shell/material/material_page.h"
 #include "apps/settings-shell/performance/performance_page.h"
 #include "apps/settings-shell/todos/todo_page.h"
@@ -1313,6 +1314,7 @@ private:
             [window = hwnd_] { PostMessageW(window, MouseAppearanceMessage, 0, 0); });
         mouseAppearanceController_.ReapplySavedSize();
         mouseAppearanceController_.AttachMidnight(midnight_, &deskPet_);
+        mouseAppearanceController_.AttachShorekeeper(shorekeeper_);
         RefreshMotionPreference();
         tour_.Initialize(RemakeSettingsPreferencesPath(L"guided-tour-v1.seen"));
         tourPending_ = tour_.Pending();
@@ -3612,6 +3614,7 @@ private:
     const std::filesystem::path cursorStorage_ = privateSettings / L"Cursors";
     lume::remake::mouse::MidnightProcess midnight_{cursorStorage_ / L"Downloads"};
     lume::remake::mouse::MidnightProcess deskPet_{cursorStorage_ / L"Downloads", lume::remake::mouse::Theme::DeskPet};
+    lume::remake::mouse::ShorekeeperProcess shorekeeper_{};
     lume::remake::mouse::MouseAppearanceController mouseAppearanceController_{
         mouseCursorRegistry_, ExecutableDirectory() / L"ui/assets/cursors",
         cursorStorage_};

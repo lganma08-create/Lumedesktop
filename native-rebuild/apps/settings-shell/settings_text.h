@@ -50,11 +50,11 @@ inline constexpr Text DesktopIconsTerms{
     L"icon hiding desktop icons appearance auto hide auto-hide show hiding mode double-click to hide always hidden idle delay restore input"};
 inline constexpr Text MouseAppearance{L"鼠标美化", L"滑鼠美化", L"Mouse appearance"};
 inline constexpr Text MouseAppearanceTerms{
-    L"午夜黑猫 Midnight 小猫大小 跟随鼠标 皮肤 透明度 玩具 打盹 音效 键鼠搭子 桌宠 键鼠同步 Clack "
+    L"守岸人 Shorekeeper 光蝶 鸣潮 3D伴侣 午夜黑猫 Midnight 小猫大小 跟随鼠标 皮肤 透明度 玩具 打盹 音效 键鼠搭子 桌宠 键鼠同步 Clack "
     L"鼠标美化 鼠标 指针 光标 鼠标指针 光标主题 鼠标样式 粗线 卡通 像素 动态 手绘 下载 闪电 蓝绿霓虹拖尾 核能绿光 曲面镀铬 气泡 水滴 翠绿光标 紫色霓光 手绘线条 RGB 流光 黑曜石 等离子闪电 燃烧火焰 黑客",
-    L"午夜黑貓 Midnight 小貓大小 跟隨滑鼠 外觀 透明度 玩具 打盹 音效 鍵鼠夥伴 桌寵 鍵鼠同步 Clack "
+    L"守岸人 Shorekeeper 光蝶 鳴潮 3D夥伴 午夜黑貓 Midnight 小貓大小 跟隨滑鼠 外觀 透明度 玩具 打盹 音效 鍵鼠夥伴 桌寵 鍵鼠同步 Clack "
     L"滑鼠美化 滑鼠 指標 游標 滑鼠指標 游標主題 滑鼠樣式 粗線 卡通 像素 動態 手繪 下載 閃電 藍綠霓虹拖尾 核能綠光 曲面鍍鉻 氣泡 水滴 翠綠游標 紫色霓光 手繪線條 RGB 流光 黑曜石 電漿閃電 燃燒火焰 駭客",
-    L"midnight cat size follows cursor skin opacity toy nap sound desk pet keyboard clack "
+    L"shorekeeper butterfly wuthering waves 3d companion midnight cat size follows cursor skin opacity toy nap sound desk pet keyboard clack "
     L"mouse appearance mouse pointer cursor pointer style cursor theme bold cartoon pixel animated drawn download lightning the green and blue trailing neon the green glowing nuclear curvy chrome bubbles water green gee indeed purple glowing hand drawn glowing rgb obsidian lightning plasma internal combustion (animated fire) hacker"};
 inline constexpr Text MouseAppearanceGroup{L"鼠标样式", L"滑鼠樣式", L"Mouse styles"};
 inline constexpr Text MouseAppearanceDownloadFailed{
@@ -63,6 +63,18 @@ inline constexpr Text MouseAppearanceDownloadFailed{
     L"Couldn't download the cursor theme. Check your connection and try again."};
 inline constexpr Text MouseAppearanceMidnight{L"午夜黑猫", L"午夜黑貓", L"Midnight"};
 inline constexpr Text MouseAppearanceMidnightDescription{L"跟随鼠标", L"跟隨滑鼠", L"Follows cursor"};
+inline constexpr Text Shorekeeper{L"守岸人", L"守岸人", L"Shorekeeper"};
+inline constexpr Text ShorekeeperDescription{L"3D 光蝶伴侣", L"3D 光蝶夥伴", L"3D Butterfly"};
+inline constexpr Text ShorekeeperScale{L"模型大小", L"模型大小", L"Model scale"};
+inline constexpr Text ShorekeeperOcclude{L"遮挡文字自动半透", L"遮擋文字自動半透", L"Fade over text"};
+inline constexpr Text ShorekeeperOccludeOpacity{L"遮挡透明度", L"遮擋透明度", L"Occluded opacity"};
+inline constexpr Text ShorekeeperButterfly{L"3D 光蝶指针", L"3D 光蝶指標", L"3D butterfly cursor"};
+inline constexpr Text ShorekeeperTrail{L"星光拖尾", L"星光拖尾", L"Starlight trail"};
+inline constexpr Text ShorekeeperEyeMode{L"视线跟随", L"視線跟隨", L"Eye tracking"};
+inline constexpr Text ShorekeeperEyeModes[]{
+    {L"跟随鼠标", L"跟隨滑鼠", L"Follow cursor"},
+    {L"面向屏幕", L"面向螢幕", L"Face camera"}};
+inline constexpr Text ShorekeeperRecenter{L"归位屏幕中央", L"歸位螢幕中央", L"Recenter model"};
 inline constexpr Text DeskPet{L"键鼠搭子", L"鍵鼠夥伴", L"Desk Buddy"};
 inline constexpr Text DeskPetDescription{L"键鼠同步", L"鍵鼠同步", L"Input sync"};
 inline constexpr Text DeskFade{L"鼠标悬停时淡化", L"滑鼠懸停時淡化", L"Fade on hover"};

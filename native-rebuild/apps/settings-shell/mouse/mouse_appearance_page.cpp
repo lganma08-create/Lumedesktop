@@ -12,6 +12,7 @@ namespace lume::remake {
 namespace {
 
 constexpr std::array Themes{
+    mouse::Theme::Shorekeeper,
     mouse::Theme::Midnight,
     mouse::Theme::DeskPet,
     mouse::Theme::Lightning,
@@ -32,6 +33,7 @@ constexpr std::array Themes{
     mouse::Theme::AnimatedDrawn
 };
 constexpr std::array ThemeNames{
+    &labels::Shorekeeper,
     &labels::MouseAppearanceMidnight,
     &labels::DeskPet,
     &labels::MouseAppearanceLightning,
@@ -58,6 +60,7 @@ constexpr unsigned SkinGrid = 4;
 static_assert(SkinGrid * SkinGrid == mouse::CatSkinCount);
 
 const labels::Text& ThemeDescription(mouse::Theme theme) {
+    if (theme == mouse::Theme::Shorekeeper) return labels::ShorekeeperDescription;
     if (theme == mouse::Theme::Midnight) return labels::MouseAppearanceMidnightDescription;
     if (theme == mouse::Theme::DeskPet) return labels::DeskPetDescription;
     if (theme == mouse::Theme::AnimatedDrawn) return labels::MouseAppearanceAnimatedDrawnDescription;
@@ -136,7 +139,8 @@ void DownloadMark(SettingsCanvas& canvas, float x, float y, D2D1_COLOR_F color) 
 
 void MouseAppearancePage::Build() {
     activeTheme_ = controller_.ActiveTheme();
-    if (controller_.CompanionEnabled(mouse::Theme::Midnight)) pointerTheme_.reset();
+    if (controller_.CompanionEnabled(mouse::Theme::Midnight) ||
+        controller_.CompanionEnabled(mouse::Theme::Shorekeeper)) pointerTheme_.reset();
     else pointerTheme_ = activeTheme_ == mouse::Theme::DeskPet ? controller_.SystemTheme() : activeTheme_;
     canReset_ = controller_.CanRestoreOriginal() || controller_.DownloadingTheme().has_value();
     const auto nextSize = controller_.PointerBaseSize();
@@ -156,6 +160,37 @@ void MouseAppearancePage::Build() {
             return values;
         };
         const auto percent = [](int value) { return std::to_wstring(value) + L"%"; };
+        if (activeTheme_ == mouse::Theme::Shorekeeper) {
+            using Sk = mouse::ShorekeeperOptions;
+            const auto& options = controller_.ShorekeeperSettings();
+            const auto commit = [this](auto assign) {
+                return [this, assign](int value) {
+                    auto next = controller_.ShorekeeperSettings();
+                    assign(next, value);
+                    if (!controller_.SetShorekeeperOptions(next)) return false;
+                    RebuildAfterCommit();
+                    return true;
+                };
+            };
+            rows_.Slider(labels::ShorekeeperScale, labels::Empty, labels::Empty, 1, 200, 1,
+                options.modelScalePct, commit([](Sk& next, int v) { next.modelScalePct = v; }), percent);
+            rows_.Switch(labels::ShorekeeperOcclude, options.occludeEnabled,
+                commit([](Sk& next, int v) { next.occludeEnabled = v != 0; }));
+            if (options.occludeEnabled) {
+                rows_.Slider(labels::ShorekeeperOccludeOpacity, labels::Empty, labels::Empty, 5, 100, 1,
+                    options.occludeOpacityPct, commit([](Sk& next, int v) { next.occludeOpacityPct = v; }), percent);
+            }
+            rows_.Switch(labels::MidnightHidePointer, options.hideOsArrow,
+                commit([](Sk& next, int v) { next.hideOsArrow = v != 0; }));
+            rows_.Switch(labels::ShorekeeperButterfly, options.showButterflyCursor,
+                commit([](Sk& next, int v) { next.showButterflyCursor = v != 0; }));
+            rows_.Switch(labels::ShorekeeperTrail, options.showTrail,
+                commit([](Sk& next, int v) { next.showTrail = v != 0; }));
+            rows_.Choice(labels::ShorekeeperEyeMode, choices(labels::ShorekeeperEyeModes),
+                options.eyeLookCamera ? 1 : 0, commit([](Sk& next, int v) { next.eyeLookCamera = v != 0; }));
+            rows_.Action(labels::ShorekeeperRecenter, [this](int) { return controller_.RecenterShorekeeper(); });
+            return;
+        }
         if (activeTheme_ == mouse::Theme::DeskPet) {
             using Desk = mouse::DeskOptions;
             const auto& options = controller_.DeskSettings();
@@ -288,7 +323,7 @@ Microsoft::WRL::ComPtr<ID2D1Bitmap> MouseAppearancePage::LoadPreview(
         SUCCEEDED(decoder->GetFrame(0, frame.GetAddressOf()))) {
         IWICBitmapSource* image = frame.Get();
         ComPtr<IWICBitmapClipper> tile;
-        if (mouse::IsCompanion(theme)) {
+        if (mouse::RequiresMembership(theme)) {
             // Crop before uploading to D2D. The two sheets can have different
             // cell sizes, and filtering must never sample the neighbouring cat.
             UINT width = 0, height = 0;
@@ -402,7 +437,7 @@ bool MouseAppearancePage::Checked(mouse::Theme theme) const {
 }
 
 bool MouseAppearancePage::SelectStyle(mouse::Theme theme, bool toggle) {
-    if (mouse::IsCompanion(theme) && !controller_.MemberAccess()) {
+    if (mouse::RequiresMembership(theme) && !controller_.MemberAccess()) {
         if (memberRequired_) memberRequired_();
         return true;
     }
@@ -592,7 +627,7 @@ void MouseAppearancePage::Paint(SettingsCanvas& canvas, PageBounds bounds, bool 
             }
             canvas.target->DrawBitmap(previews_[i].Get(), destination);
         }
-        if (mouse::IsCompanion(Themes[i])) membership::Badge(canvas, imageLeft + 5.f, imageTop + 5.f);
+        if (mouse::RequiresMembership(Themes[i])) membership::Badge(canvas, imageLeft + 5.f, imageTop + 5.f);
 
         const auto name = ThemeNames[i]->For(language_);
         const auto description = ThemeDescription(Themes[i]).For(language_);
@@ -608,7 +643,7 @@ void MouseAppearancePage::Paint(SettingsCanvas& canvas, PageBounds bounds, bool 
             canvas.Text(progress.c_str(), canvas.noteCentered.Get(),
                 cx - 23.f, cy - 9.f, cx + 10.f, cy + 9.f, palette.selected);
         } else if (!controller_.ThemeAvailable(Themes[i]) && !selected &&
-            (!mouse::IsCompanion(Themes[i]) || controller_.MemberAccess())) {
+            (!mouse::RequiresMembership(Themes[i]) || controller_.MemberAccess())) {
             DownloadMark(canvas, cx, cy, palette.selected);
         } else if (checked < 1.f) {
             auto ring = palette.divider;

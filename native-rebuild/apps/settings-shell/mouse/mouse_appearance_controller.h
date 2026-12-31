@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform/windows/cursor_theme_download.h"
+#include "apps/settings-shell/mouse/shorekeeper_process.h"
 
 #include <array>
 #include <atomic>
@@ -36,11 +37,15 @@ enum class Theme {
     Count,
     // A companion is not a Windows cursor pack. Keep its ID outside the catalog.
     Midnight,
-    DeskPet
+    DeskPet,
+    Shorekeeper
 };
 
 inline constexpr std::size_t ThemeCount = static_cast<std::size_t>(Theme::Count);
 inline constexpr bool IsCompanion(Theme theme) {
+    return theme == Theme::Midnight || theme == Theme::DeskPet || theme == Theme::Shorekeeper;
+}
+inline constexpr bool RequiresMembership(Theme theme) {
     return theme == Theme::Midnight || theme == Theme::DeskPet;
 }
 
@@ -215,7 +220,11 @@ public:
     void Shutdown();
     bool ReapplySavedSize();
     void AttachMidnight(MidnightHost& host, MidnightHost* desk = nullptr);
+    void AttachShorekeeper(ShorekeeperHost& host);
     void RequestMidnightPreview();
+    const ShorekeeperOptions& ShorekeeperSettings() const { return shorekeeperOptions_; }
+    bool SetShorekeeperOptions(const ShorekeeperOptions& options);
+    bool RecenterShorekeeper();
     const DeskOptions& DeskSettings() const { return deskOptions_; }
     bool SetDeskOptions(const DeskOptions& options, bool resetPosition = false);
     const MidnightOptions& Options() const { return midnightOptions_; }
@@ -241,6 +250,9 @@ public:
 private:
     void RestoreCompanions();
     void StopCompanions(unsigned mask);
+    bool EnableShorekeeper();
+    bool DisableShorekeeper();
+    bool SaveShorekeeperEnabled(bool enabled);
     bool EnableCompanion(Theme theme, bool focus = true);
     bool SaveCompanions(unsigned selection);
     bool DisableCompanions(unsigned mask);
@@ -250,6 +262,10 @@ private:
     }
     MidnightHost* midnight_ = nullptr;
     MidnightHost* desk_ = nullptr;
+    ShorekeeperHost* shorekeeper_ = nullptr;
+    ShorekeeperOptions shorekeeperOptions_;
+    bool shorekeeperSelected_ = false;
+    bool shorekeeperStarted_ = false;
     DeskOptions deskOptions_;
     bool deskAvailable_ = false;
     MidnightOptions midnightOptions_;

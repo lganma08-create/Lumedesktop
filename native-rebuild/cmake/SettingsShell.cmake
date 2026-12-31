@@ -155,6 +155,7 @@ add_executable(LumeSettingsShell WIN32 apps/settings-shell/main.cpp
   apps/settings-shell/taskbar/taskbar_page.cpp
   apps/settings-shell/desktop_icons/desktop_icons_page.cpp
   apps/settings-shell/mouse/midnight_process.cpp
+  apps/settings-shell/mouse/shorekeeper_process.cpp
   apps/settings-shell/mouse/mouse_appearance_controller.cpp
   apps/settings-shell/mouse/mouse_appearance_page.cpp
   platform/windows/cursor_size.cpp
@@ -200,6 +201,7 @@ add_custom_command(TARGET LumeSettingsShell POST_BUILD
     "$<TARGET_FILE_DIR:LumeSettingsShell>/ui/assets/cursor-previews"
   VERBATIM)
 foreach(cursor_preview IN ITEMS
+    shorekeeper.png
     lightning-1.png
     the-green-and-blue-trailing-neon.png
     the-green-glowing-nuclear.png

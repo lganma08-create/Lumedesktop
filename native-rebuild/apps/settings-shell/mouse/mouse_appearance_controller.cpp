@@ -52,6 +52,7 @@ constexpr std::size_t LegacySnapshotCount = SnapshotNames.size() - 1;
 constexpr unsigned DefaultPointerBaseSize = 64;
 constexpr wchar_t PreferredSize[] = L"preferredSize";
 constexpr wchar_t MidnightKey[] = L"Software\\LumeRemake\\MouseAppearance\\Midnight";
+constexpr wchar_t ShorekeeperKey[] = L"Software\\LumeRemake\\MouseAppearance\\Shorekeeper";
 
 // The original values 1 and 2 also serve as independent enable bits. Only
 // when both are set do we need one extra bit to remember the settings panel.
@@ -261,6 +262,7 @@ MouseAppearanceController::~MouseAppearanceController() {
 }
 
 std::filesystem::path MouseAppearanceController::PreviewImagePath(Theme theme) const {
+    if (theme == Theme::Shorekeeper) return sourceRoot_.parent_path() / L"cursor-previews" / L"shorekeeper.png";
     if (const auto* host = Host(theme)) return host->PreviewPath();
     if (static_cast<std::size_t>(theme) >= ThemeCount) return {};
     const auto* pack = CursorPackFor(theme);
@@ -302,6 +304,7 @@ void MouseAppearanceController::SetChangedCallback(std::function<void()> changed
 }
 
 bool MouseAppearanceController::ThemeAvailable(Theme theme) const {
+    if (theme == Theme::Shorekeeper) return shorekeeper_ && shorekeeper_->Available();
     if (theme == Theme::Midnight) return midnight_ && midnightAvailable_;
     if (theme == Theme::DeskPet) return desk_ && deskAvailable_;
     const auto index = static_cast<std::size_t>(theme);
@@ -320,8 +323,11 @@ void MouseAppearanceController::CancelDownload() {
 
 void MouseAppearanceController::Shutdown() {
     CancelDownload();
+    if (shorekeeper_) shorekeeper_->Stop();
     if (midnight_) midnight_->Stop();
     if (desk_) desk_->Stop();
+    shorekeeper_ = nullptr;
+    shorekeeperSelected_ = shorekeeperStarted_ = false;
     midnight_ = nullptr;
     desk_ = nullptr;
     companionSelection_ = startedCompanions_ = 0;
@@ -388,6 +394,78 @@ void MouseAppearanceController::RestoreCompanions() {
     }
 }
 
+void MouseAppearanceController::AttachShorekeeper(ShorekeeperHost& host) {
+    shorekeeper_ = &host;
+    shorekeeperOptions_ = shorekeeper_->LoadOptions();
+    std::optional<RegistryValue> value;
+    std::uint32_t stored = 0;
+    if (registry_.Read(ShorekeeperKey, L"enabled", value) && value && ReadDword(*value, stored) && stored == 1) {
+        shorekeeperSelected_ = true;
+        if (shorekeeper_->Available()) {
+            if (!EnableShorekeeper()) DisableShorekeeper();
+        }
+    }
+}
+
+bool MouseAppearanceController::SaveShorekeeperEnabled(bool enabled) {
+    const bool saved = enabled ?
+        (registry_.EnsureKey(ShorekeeperKey) && registry_.Write(ShorekeeperKey, L"enabled", Dword(1))) :
+        registry_.Remove(ShorekeeperKey, L"enabled");
+    if (!saved) {
+        error_ = Error::CursorRegistryUnavailable;
+        return false;
+    }
+    shorekeeperSelected_ = enabled;
+    return true;
+}
+
+bool MouseAppearanceController::EnableShorekeeper() {
+    error_ = Error::None;
+    if (!shorekeeper_ || !shorekeeper_->Available()) {
+        error_ = Error::CursorFilesUnavailable;
+        return false;
+    }
+    // Midnight and Shorekeeper both replace/follow the cursor; stop Midnight first.
+    if (companionSelection_ & Follower) DisableCompanions(Follower);
+    shorekeeperOptions_ = shorekeeper_->LoadOptions();
+    if (CompanionEnabled(Theme::Shorekeeper)) {
+        editingPointer_ = false;
+        return SaveShorekeeperEnabled(true);
+    }
+    if (!shorekeeper_->Start(changed_)) {
+        error_ = Error::ApplyFailed;
+        return false;
+    }
+    if (!SaveShorekeeperEnabled(true)) {
+        shorekeeper_->Stop();
+        return false;
+    }
+    shorekeeperStarted_ = true;
+    editingPointer_ = false;
+    return true;
+}
+
+bool MouseAppearanceController::DisableShorekeeper() {
+    if (shorekeeperSelected_ && !SaveShorekeeperEnabled(false)) return false;
+    if (shorekeeper_ && shorekeeperStarted_) shorekeeper_->Stop();
+    shorekeeperStarted_ = false;
+    return true;
+}
+
+bool MouseAppearanceController::SetShorekeeperOptions(const ShorekeeperOptions& options) {
+    error_ = Error::None;
+    if (!shorekeeper_ || !options.Valid() || !shorekeeper_->Configure(options)) {
+        error_ = Error::ApplyFailed;
+        return false;
+    }
+    shorekeeperOptions_ = options;
+    return true;
+}
+
+bool MouseAppearanceController::RecenterShorekeeper() {
+    return shorekeeper_ && shorekeeper_->Recenter();
+}
+
 void MouseAppearanceController::RequestMidnightPreview() {
     if (midnight_) midnight_->RequestPreview(changed_);
     if (desk_) desk_->RequestPreview(changed_);
@@ -415,6 +493,11 @@ bool MouseAppearanceController::SetDeskOptions(const DeskOptions& requested, boo
 
 bool MouseAppearanceController::ResetSettings(std::optional<Theme> selected) {
     if (selected != ActiveTheme()) return false;
+    if (selected == Theme::Shorekeeper) {
+        const bool ok = SetShorekeeperOptions({});
+        if (ok) RecenterShorekeeper();
+        return ok;
+    }
     if (selected == Theme::DeskPet) return SetDeskOptions({}, true);
     if (selected != Theme::Midnight) return SetPointerBaseSize(DefaultPointerBaseSize);
     const auto previous = midnightSize_;
@@ -441,6 +524,7 @@ bool MouseAppearanceController::SetMidnightOptions(const MidnightOptions& option
 }
 
 bool MouseAppearanceController::CompanionEnabled(Theme theme) const {
+    if (theme == Theme::Shorekeeper) return shorekeeperStarted_ && shorekeeper_ && shorekeeper_->Running();
     return (startedCompanions_ & CompanionBit(theme)) && Host(theme)->Running();
 }
 
@@ -502,6 +586,11 @@ void MouseAppearanceController::StopCompanions(unsigned mask) {
 }
 
 bool MouseAppearanceController::ToggleCompanion(Theme theme) {
+    if (theme == Theme::Shorekeeper) {
+        if (!CompanionEnabled(Theme::Shorekeeper)) return SelectTheme(Theme::Shorekeeper);
+        error_ = Error::None;
+        return DisableShorekeeper();
+    }
     if (!memberAccess_ || !IsCompanion(theme)) return false;
     if (!CompanionEnabled(theme) && downloadingTheme_ != theme && queuedCompanion_ != theme)
         return SelectTheme(theme);
@@ -623,7 +712,9 @@ bool MouseAppearanceController::BeginDownload(Theme theme, unsigned size) {
 }
 
 bool MouseAppearanceController::SelectTheme(Theme theme) {
-    if (IsCompanion(theme) && !memberAccess_) return false;
+    if (theme == Theme::Shorekeeper) return EnableShorekeeper();
+    if (RequiresMembership(theme) && !memberAccess_) return false;
+    if (theme != Theme::DeskPet && CompanionEnabled(Theme::Shorekeeper)) DisableShorekeeper();
     if (downloadingTheme_ == theme || queuedCompanion_ == theme) return true;
     // Only another pointer supersedes a pointer transfer. Preserve the desk
     // pet even if it was waiting behind the pointer we are replacing.
@@ -682,6 +773,10 @@ void MouseAppearanceController::StartQueuedDownload() {
 }
 
 void MouseAppearanceController::PumpDownload() {
+    if (shorekeeperStarted_ && shorekeeper_ && !shorekeeper_->Running()) {
+        shorekeeperStarted_ = false;
+        SaveShorekeeperEnabled(false);
+    }
     for (const auto theme : Companions) {
         const auto bit = CompanionBit(theme);
         if ((startedCompanions_ & bit) && !Host(theme)->Running()) {
@@ -1140,7 +1235,8 @@ bool MouseAppearanceController::RestoreOriginal() {
     const bool hadDownload = downloadingTheme_.has_value();
     CancelDownload();
     error_ = Error::None;
-    const bool hadCompanions = companionSelection_ != 0;
+    const bool hadCompanions = companionSelection_ != 0 || shorekeeperSelected_ || shorekeeperStarted_;
+    if (!DisableShorekeeper()) return false;
     if (!DisableCompanions(Both)) return false;
     editingPointer_ = false;
     if ((hadDownload || hadCompanions) && !CanRestoreOriginal()) return true;
@@ -1164,12 +1260,13 @@ bool MouseAppearanceController::RestoreOriginal() {
 }
 
 bool MouseAppearanceController::CanRestoreOriginal() {
-    if (companionSelection_) return true;
+    if (companionSelection_ || shorekeeperSelected_ || shorekeeperStarted_) return true;
     Snapshot original;
     return ReadOriginal(original);
 }
 
 std::optional<Theme> MouseAppearanceController::ActiveTheme() const {
+    if (CompanionEnabled(Theme::Shorekeeper)) return Theme::Shorekeeper;
     if (editingPointer_ && CompanionEnabled(Theme::DeskPet) && !CompanionEnabled(Theme::Midnight)) {
         if (const auto pointer = SystemTheme()) return pointer;
     }
