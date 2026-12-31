@@ -1,5 +1,4 @@
 #include "core/sidebar/sidebar_model.h"
-#include <cctype>
 #include <iostream>
 #include <string>
 
@@ -26,18 +25,21 @@ bool Expect(bool cond, const char* msg) {
 int main() {
     using namespace lume::sidebar;
     bool ok = true;
+    auto check = [&](bool cond, const char* msg) {
+        if (!Expect(cond, msg)) ok = false;
+    };
 
-    ok &= Expect(EntryName(R"(C:\Apps\Code.exe)") == "Code", "strip .exe");
-    ok &= Expect(EntryName(R"(C:\Users\Test\Desktop\WeChat.lnk)") == "WeChat", "strip .lnk");
-    ok &= Expect(EntryName(R"(D:\Projects\Notes)") == "Notes", "keep folder name");
+    check(EntryName(R"(C:\Apps\Code.exe)") == "Code", "strip .exe");
+    check(EntryName(R"(C:\Users\Test\Desktop\WeChat.lnk)") == "WeChat", "strip .lnk");
+    check(EntryName(R"(D:\Projects\Notes)") == "Notes", "keep folder name");
 
     Preferences prefs{};
-    ok &= Expect(Valid(prefs, LowerKey), "defaults valid");
+    check(Valid(prefs, LowerKey), "defaults valid");
 
-    ok &= Expect(AddPaths(prefs, {R"(C:\Apps\One.exe)", R"(c:\apps\one.exe)", R"(D:\Tools\Two.lnk)"}, LowerKey) == Change::Changed, "add dedup");
-    ok &= Expect(prefs.items.size() == 2, "two unique items");
-    ok &= Expect(MoveItem(prefs, 0, 1) == Change::Changed, "move item");
-    ok &= Expect(EntryName(prefs.items[0]) == "Two", "moved to front");
+    check(AddPaths(prefs, {R"(C:\Apps\One.exe)", R"(c:\apps\one.exe)", R"(D:\Tools\Two.lnk)"}, LowerKey) == Change::Changed, "add dedup");
+    check(prefs.items.size() == 2, "two unique items");
+    check(MoveItem(prefs, 0, 1) == Change::Changed, "move item");
+    check(EntryName(prefs.items[0]) == "Two", "moved to front");
 
     prefs.material = Material::Acrylic;
     prefs.panelWidth = 360;
@@ -48,17 +50,17 @@ int main() {
     prefs.showNames = false;
 
     std::string encoded;
-    ok &= Expect(Encode(prefs, encoded), "encode");
+    check(Encode(prefs, encoded), "encode");
 
     Preferences decoded{};
-    ok &= Expect(Decode(encoded, decoded, LowerKey), "decode");
-    ok &= Expect(decoded.material == Material::Acrylic, "roundtrip material");
-    ok &= Expect(decoded.panelWidth == 360 && decoded.triggerDelayMs == 160 && !decoded.showNames, "roundtrip fields");
-    ok &= Expect(decoded.items.size() == 2 && decoded.items[0] == prefs.items[0], "roundtrip items");
+    check(Decode(encoded, decoded, LowerKey), "decode");
+    check(decoded.material == Material::Acrylic, "roundtrip material");
+    check(decoded.panelWidth == 360 && decoded.triggerDelayMs == 160 && !decoded.showNames, "roundtrip fields");
+    check(decoded.items.size() == 2 && decoded.items[0] == prefs.items[0], "roundtrip items");
 
-    ok &= Expect(RemovePath(decoded, R"(D:\Tools\Two.lnk)", LowerKey) == Change::Changed, "remove item");
-    ok &= Expect(decoded.items.size() == 1, "one left after remove");
-    ok &= Expect(ClearItems(decoded) == Change::Changed && decoded.items.empty(), "clear items");
+    check(RemovePath(decoded, R"(D:\Tools\Two.lnk)", LowerKey) == Change::Changed, "remove item");
+    check(decoded.items.size() == 1, "one left after remove");
+    check(ClearItems(decoded) == Change::Changed && decoded.items.empty(), "clear items");
 
     return ok ? 0 : 1;
 }
