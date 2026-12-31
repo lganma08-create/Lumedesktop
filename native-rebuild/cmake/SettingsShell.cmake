@@ -171,6 +171,7 @@ add_executable(LumeSettingsShell WIN32 apps/settings-shell/main.cpp
   apps/settings-shell/widgets/time_widget_page.cpp
   apps/settings-shell/wallpaper/wallpaper_page.cpp
   apps/settings-shell/wallpaper/wallpaper_settings_page.cpp
+  apps/settings-shell/wallpaper/wallpaper_engine_page.cpp
   apps/settings-shell/wallpaper/wallpaper_panel.cpp
   apps/settings-shell/about_info.cpp apps/settings-shell/general_icons.cpp
   apps/settings-shell/remake_updates.cpp apps/settings-shell/settings_tray.cpp

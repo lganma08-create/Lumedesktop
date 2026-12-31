@@ -160,9 +160,9 @@ inline constexpr Text WallpaperSettingsTerms{
     L"桌布設定 輪播 播放清單 更換間隔 隨機 順序 轉場 淡化",
     L"wallpaper settings slideshow playlist rotation interval shuffle order transition fade"};
 inline constexpr Text WallpaperTerms{
-    L"壁纸库 我的壁纸 预览 动态 静态 喜欢 点赞 下载 导入 显示器",
-    L"桌布庫 我的桌布 預覽 動態 靜態 喜歡 按讚 下載 匯入 顯示器",
-    L"wallpaper library my wallpapers preview live still likes downloads import display"};
+    L"壁纸 Wallpaper Engine 壁纸设置 创意工坊 壁纸库 我的壁纸 动态 静态 轮播 播放列表 显示器",
+    L"桌布 Wallpaper Engine 桌布設定 創意工坊 桌布庫 我的桌布 動態 靜態 輪播 播放清單 顯示器",
+    L"wallpaper engine wallpaper settings workshop library my wallpapers live still playlist display"};
 inline constexpr Text DesktopWidgets{L"桌面组件", L"桌面元件", L"Desktop widgets"};
 inline constexpr Text DesktopWidgetsTerms{
     L"桌面组件 时间 时钟 日历 天气 待办清单 黄历 性能 桌面音乐 音频频谱 番茄钟 时光 照片 视频 轮播 倒数日 倒计时 图标收纳",

@@ -39,6 +39,7 @@
 #include "apps/settings-shell/wallpaper/legacy_library.h"
 #include "apps/settings-shell/wallpaper/wallpaper_page.h"
 #include "apps/settings-shell/wallpaper/wallpaper_settings_page.h"
+#include "apps/settings-shell/wallpaper/wallpaper_engine_page.h"
 #include "apps/settings-shell/wallpaper/wallpaper_panel.h"
 #include "apps/settings-shell/widgets/widget_gallery_panel.h"
 #include "apps/settings-shell/wallpaper/wallpaper_window.h"
@@ -142,11 +143,12 @@ constexpr UINT_PTR AnimationTimer = 0x7462;
 constexpr UINT_PTR MenuBarStartupTimer = 0x7468;
 constexpr std::array<UINT,6> MenuBarStartupDelays{1000,2000,4000,8000,16000,32000};
 static_assert([] {
-    constexpr std::array<UINT_PTR, 9> timers{SettingsTray::Retry, AnimationTimer, MenuBarStartupTimer,
+    constexpr std::array<UINT_PTR, 10> timers{SettingsTray::Retry, AnimationTimer, MenuBarStartupTimer,
         lume::remake::WallpaperPlaylist::Timer,
         lume::remake::TodoPage::DayTimer, lume::remake::RemakeUpdates::NoticeTimer,
         lume::remake::RemakeUpdates::InstallTimer,
-        lume::remake::DesktopWidgetController::MusicTimer, lume::remake::WallpaperPage::SettleTimer};
+        lume::remake::DesktopWidgetController::MusicTimer, lume::remake::WallpaperPage::SettleTimer,
+        lume::remake::WallpaperEnginePage::PollTimer};
     for (std::size_t i = 0; i < timers.size(); ++i)
         for (std::size_t j = i + 1; j < timers.size(); ++j)
             if (timers[i] == timers[j]) return false;
@@ -748,8 +750,14 @@ private:
                 wallpaperPage_.Settled();
                 return 0;
             }
+            if (wParam == lume::remake::WallpaperEnginePage::PollTimer) {
+                wallpaperEnginePage_.Tick(hwnd_, SidebarDip(), Dpi());
+                return 0;
+            }
             if (wParam == AnimationTimer) {
                 wallpaperWindow_.Tick(hwnd_);
+                if (activePage_ == &wallpaperEnginePage_)
+                    wallpaperEnginePage_.SyncBounds(hwnd_, SidebarDip(), Dpi());
                 InvalidateRect(hwnd_, nullptr, FALSE);
                 return 0;
             }
@@ -819,6 +827,8 @@ private:
                 else ResetRenderTarget();
                 if (shown) QueueIntroduction();
                 PostMessageW(hwnd_, DockChangedMessage, 0, 0);
+            } else if (activePage_ == &wallpaperEnginePage_ && (!(flags & SWP_NOMOVE) || !(flags & SWP_NOSIZE))) {
+                wallpaperEnginePage_.SyncBounds(hwnd_, SidebarDip(), Dpi());
             }
             break;
         }
@@ -826,6 +836,8 @@ private:
             updates_.SetNoticeSchedule(island_.UpdateNoticesEnabled());
             if (wParam != SIZE_MINIMIZED) QueueIntroduction();
             if (wallpaperWindow_.Applying()) {
+                if (activePage_ == &wallpaperEnginePage_)
+                    wallpaperEnginePage_.SyncBounds(hwnd_, SidebarDip(), Dpi());
                 UpdateSearchMetrics();
                 InvalidateRect(hwnd_, nullptr, FALSE);
                 return 0;
@@ -840,6 +852,8 @@ private:
                 return 0;
             }
             if (activePage_ == &wallpaperPage_) wallpaperPage_.ViewportChanged();
+            if (activePage_ == &wallpaperEnginePage_)
+                wallpaperEnginePage_.SyncBounds(hwnd_, SidebarDip(), Dpi());
             UpdateSearchMetrics();
             pageScroll_ = std::min(pageScroll_, MaxPageScroll());
             nameEditor_.Layout(Bounds(), searchFont_, searchLineHeight_);
@@ -856,6 +870,8 @@ private:
                 SWP_NOZORDER | SWP_NOACTIVATE);
             ResetRenderTarget();
             UpdateSearchMetrics();
+            if (activePage_ == &wallpaperEnginePage_)
+                wallpaperEnginePage_.SyncBounds(hwnd_, SidebarDip(), Dpi());
             return 0;
         }
         case WM_ACTIVATE:
@@ -941,7 +957,7 @@ private:
             return 0;
         }
         case OpenPageMessage:
-            SelectItem(wParam == 7 ? Page::Sidebar : wParam == 6 ? Page::Todos : wParam == 5 ? Page::DesktopWidgets : wParam == 4 ? Page::General : wParam == 3 && island_.Enabled() ? Page::IslandFeatures :
+            SelectItem(wParam == 8 ? Page::Wallpaper : wParam == 7 ? Page::Sidebar : wParam == 6 ? Page::Todos : wParam == 5 ? Page::DesktopWidgets : wParam == 4 ? Page::General : wParam == 3 && island_.Enabled() ? Page::IslandFeatures :
                 wParam == 2 ? Page::Dock : wParam == 1 ? Page::Updates : Page::Island);
             OpenSettings();
             return 0;
@@ -1245,6 +1261,7 @@ private:
             return 1;
         case WM_DESTROY:
             mouseAppearanceController_.Shutdown();
+            wallpaperEnginePage_.Shutdown();
             wallpaperPlaylist_.Shutdown();
             nameEditor_.Cancel();
             membership_.Reset();
@@ -1410,13 +1427,13 @@ private:
             [this] { return dock_.Snapshot().pinned; },
             textRenderingLanguage_);
         sidebarPage_.SetError(!sidebarRestored);
+        wallpaperEnginePage_.Configure(RemakeSettingsPreferencesPath(L"wallpaper-engine.json"));
         menuBar_.SetLanguage(textRenderingLanguage_);
         menuBar_.SetLaunchpadHandler(
             [this] { return dock_.Running() && dock_.Snapshot().launchpadEnabled; },
             [this](HMONITOR monitor) { return dock_.OpenLaunchpad(monitor); });
-        menuBar_.SetWallpaperHandler([this](HWND bar, RECT anchor) {
-            if (bar) wallpaperPanel_.Toggle(bar, anchor, textRenderingLanguage_, animationsEnabled_);
-            else wallpaperPanel_.Close();
+        menuBar_.SetWallpaperHandler([this](HWND bar, RECT) {
+            if (bar) PostMessageW(hwnd_, OpenPageMessage, 8, 0);
         });
         widgetGalleryPanel_.Configure(&ui_,
             [this](const lume::remake::WidgetGalleryEntry& entry) {
@@ -2262,7 +2279,8 @@ private:
     lume::remake::PageBounds Bounds() const {
         RECT client{};
         GetClientRect(hwnd_, &client);
-        if (activePage_ == &wallpaperPage_) return {0.f, client.right * 96.f / Dpi() - SidebarDip(), PageHeight(), pageScroll_};
+        if (activePage_ == &wallpaperPage_ || activePage_ == &wallpaperEnginePage_)
+            return {0.f, client.right * 96.f / Dpi() - SidebarDip(), PageHeight(), pageScroll_};
         return {SidebarDip() + 21.f, client.right * 96.f / Dpi() - 20.5f, PageHeight(), pageScroll_};
     }
 
@@ -3108,6 +3126,14 @@ private:
         PaintNavigation(navigationHeight, sidebar);
         if (ShowUpdateReminder()) PaintUpdateReminder(height, sidebar, palette);
         if (navigation_.Current()==Page::Guide) return;
+        if (activePage_ == &wallpaperEnginePage_) {
+            ui_.target->PushAxisAlignedClip(D2D1::RectF(sidebar, 0, width, height), D2D1_ANTIALIAS_MODE_ALIASED);
+            ui_.target->SetTransform(D2D1::Matrix3x2F::Translation(sidebar, 0.f));
+            wallpaperEnginePage_.Paint(ui_, Bounds(), GetFocus() == hwnd_);
+            ui_.target->SetTransform(D2D1::Matrix3x2F::Identity());
+            ui_.target->PopAxisAlignedClip();
+            return;
+        }
         if (activePage_ == &wallpaperPage_) {
             ui_.target->PushAxisAlignedClip(D2D1::RectF(sidebar, 0, width, height), D2D1_ANTIALIAS_MODE_ALIASED);
             wallpaperPage_.SetViewport(sidebar, wallpaperWindow_.Moving());
@@ -3161,6 +3187,11 @@ private:
         const float dipX = static_cast<float>(point.x) * 96.0f / static_cast<float>(dpi);
         const float dipY = static_cast<float>(point.y) * 96.0f / static_cast<float>(dpi);
         if (tour_.Active() && tour_.Hit(dipX,dipY)!=Tour::Action::None) return HTCLIENT;
+        if (activePage_ == &wallpaperEnginePage_) {
+            if (dipY < lume::remake::WallpaperEnginePage::HeaderHeightDip && dipX >= 86.f &&
+                !wallpaperEnginePage_.Hit(Bounds(), dipX - SidebarDip(), dipY)) return HTCAPTION;
+            return HTCLIENT;
+        }
         if (activePage_ == &wallpaperPage_) {
             if (HitWallpaperSearch(dipX, dipY)) return HTCLIENT;
             if (dipY < ToolbarHeight && dipX >= 86.f && !wallpaperPage_.Hit(Bounds(), dipX - SidebarDip(), dipY)) return HTCAPTION;
@@ -3212,6 +3243,11 @@ private:
             } else {
                 ShowWindow(hwnd_, IsZoomed(hwnd_) ? SW_RESTORE : SW_MAXIMIZE);
             }
+            return;
+        }
+        if (activePage_ == &wallpaperEnginePage_ && dipX >= sidebar) {
+            wallpaperEnginePage_.Click(hwnd_, Bounds(), dipX - sidebar, dipY);
+            RefreshPage();
             return;
         }
         if (activePage_ == &wallpaperPage_ && dipX >= sidebar) {
@@ -3283,15 +3319,16 @@ private:
         } else todoPage_.Hide();
     }
 
-    void WarmWallpaper() {
-        if (!IsWindowVisible(hwnd_) || IsIconic(hwnd_)) return;
-        const auto size=wallpaperWindow_.GallerySize(hwnd_);
-        const float unit=96.f/Dpi(), width=size.cx*unit;
-        wallpaperPage_.Warm(hwnd_,WallpaperImageMessage,
-            {0,width-SidebarWidthFor(width),size.cy*unit,0},textRenderingLanguage_);
-    }
+    void WarmWallpaper() {}
 
     void SyncWallpaperVisibility(bool visible) {
+        if (activePage_ == &wallpaperEnginePage_) {
+            ReleaseWallpaperSearch();
+            if (visible) wallpaperEnginePage_.Show(hwnd_, SidebarDip(), Dpi());
+            else wallpaperEnginePage_.Hide();
+            return;
+        }
+        wallpaperEnginePage_.Hide();
         // The gallery and its settings share one local library projection.
         // A parked gallery retains ownership until the whole window is hidden.
         if (activePage_ == &wallpaperSettingsPage_) {
@@ -3318,11 +3355,15 @@ private:
         updateFocused_ = false;
         locationNotice_ = false;
         nameEditor_.Cancel();
-        const bool gallery = Section(navigation_.Current()) == Page::Wallpaper;
-        if (gallery || activePage_ == &wallpaperPage_) FinishPageTransition();
+        const bool gallery = Section(navigation_.Current()) == Page::Wallpaper ||
+            navigation_.Current() == Page::WallpaperSettings;
+        if (gallery || activePage_ == &wallpaperPage_ || activePage_ == &wallpaperEnginePage_) FinishPageTransition();
         else StartPageTransition(direction);
         SyncIslandFeatures(false);
         if (activePage_ == &todoPage_) todoPage_.Hide();
+        if (activePage_ == &wallpaperEnginePage_ && !gallery) {
+            wallpaperEnginePage_.Hide();
+        }
         if (activePage_ == &wallpaperPage_ && !gallery) {
             ReleaseWallpaperSearch();
             wallpaperPage_.Park();
@@ -3331,16 +3372,13 @@ private:
             wallpaper_.Close();
         // Park releases drawing resources but keeps the two tab viewports
         // until the settings window is minimized or hidden.
-        if (activePage_ && activePage_ != &wallpaperPage_) activePage_->Leave(hwnd_);
+        if (activePage_ && activePage_ != &wallpaperPage_ && activePage_ != &wallpaperEnginePage_)
+            activePage_->Leave(hwnd_);
         activePage_ = nullptr;
         pageScroll_ = 0.0f;
         if (gallery) {
-            if (!wallpaperPage_.Parked()) WarmWallpaper();
-            activePage_ = &wallpaperPage_;
-            SyncWallpaperVisibility(IsWindowVisible(hwnd_) && !IsIconic(hwnd_));
-        }
-        if (navigation_.Current() == Page::WallpaperSettings) {
-            activePage_ = &wallpaperSettingsPage_;
+            ReleaseWallpaperSearch();
+            activePage_ = &wallpaperEnginePage_;
             SyncWallpaperVisibility(IsWindowVisible(hwnd_) && !IsIconic(hwnd_));
         }
         if (navigation_.Current() == Page::Island) activePage_ = &islandPage_;
@@ -3637,6 +3675,7 @@ private:
         wallpaperPage_.PickForPlaylist();
         RefreshPage();
     }};
+    lume::remake::WallpaperEnginePage wallpaperEnginePage_;
     lume::remake::WallpaperPanel wallpaperPanel_{wallpaper_};
     lume::remake::WidgetGalleryPanel widgetGalleryPanel_;
     lume::remake::WallpaperPage wallpaperPage_{wallpaper_, materialSettings_, pageScroll_, [this](bool open) {

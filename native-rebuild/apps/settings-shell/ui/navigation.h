@@ -40,11 +40,10 @@ struct SideItem {
     unsigned color;
 };
 
-inline constexpr std::array<SideItem, 14> SideItems{{
+inline constexpr std::array<SideItem, 13> SideItems{{
     {Page::General, labels::General, labels::GeneralTerms, 0x85858B},
     {Page::Performance, labels::Performance, labels::PerformanceTerms, 0xF08A32},
     {Page::Wallpaper, labels::Wallpaper, labels::WallpaperTerms, 0x179B89},
-    {Page::WallpaperSettings, labels::WallpaperSettings, labels::WallpaperSettingsTerms, 0x179B89},
     {Page::MenuBar, labels::MenuBar, labels::MenuBarTerms, 0x5688A4},
     {Page::Island, labels::Island, labels::IslandTerms, 0x1C1C1E},
     {Page::Dock, labels::Dock, labels::DockTerms, 0x8864C7},
