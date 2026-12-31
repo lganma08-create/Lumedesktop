@@ -58,6 +58,7 @@ inline constexpr wchar_t DesktopClassPrefix[] = L"LumeNativeDesktop";
 inline constexpr wchar_t AnimationOwnerProperty[] = L"Lume.MinimizeAnimation.Active.v1";
 inline constexpr wchar_t DockIconsClass[] = L"LumeNativeDesktopDock";
 inline constexpr wchar_t DockBarClass[] = L"LumeNativeDesktopDockBar";
+inline constexpr wchar_t SidebarClass[] = L"LumeNativeSidebar";
 inline constexpr wchar_t MenuBarClass[] = L"Lume.Native.MenuBar";
 inline constexpr wchar_t IslandClass[] = L"LumeWindowsDynamicIsland";
 inline constexpr wchar_t LaunchpadClass[] = L"LumeDockLaunchpad";

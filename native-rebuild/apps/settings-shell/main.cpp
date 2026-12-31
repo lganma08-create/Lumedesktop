@@ -18,6 +18,7 @@
 #include "apps/settings-shell/island/island_widgets_page.h"
 #include "apps/settings-shell/dock/dock_page.h"
 #include "apps/settings-shell/dock/dock_quick_editor.h"
+#include "apps/settings-shell/sidebar/sidebar_page.h"
 #include "apps/settings-shell/taskbar/taskbar_page.h"
 #include "apps/settings-shell/menu_bar/menu_bar_page.h"
 #include "apps/settings-shell/desktop_icons/desktop_icons_page.h"
@@ -136,6 +137,7 @@ constexpr UINT QuotaNoticeMessage = WM_APP + 0x354;
 constexpr UINT UpdateNoticeMessage = WM_APP + 0x355;
 constexpr UINT MouseAppearanceMessage = WM_APP + 0x356;
 constexpr UINT MemberFeatureMessage = WM_APP + 0x357;
+constexpr UINT SidebarChangedMessage = WM_APP + 0x358;
 constexpr UINT_PTR AnimationTimer = 0x7462;
 constexpr UINT_PTR MenuBarStartupTimer = 0x7468;
 constexpr std::array<UINT,6> MenuBarStartupDelays{1000,2000,4000,8000,16000,32000};
@@ -939,7 +941,7 @@ private:
             return 0;
         }
         case OpenPageMessage:
-            SelectItem(wParam == 6 ? Page::Todos : wParam == 5 ? Page::DesktopWidgets : wParam == 4 ? Page::General : wParam == 3 && island_.Enabled() ? Page::IslandFeatures :
+            SelectItem(wParam == 7 ? Page::Sidebar : wParam == 6 ? Page::Todos : wParam == 5 ? Page::DesktopWidgets : wParam == 4 ? Page::General : wParam == 3 && island_.Enabled() ? Page::IslandFeatures :
                 wParam == 2 ? Page::Dock : wParam == 1 ? Page::Updates : Page::Island);
             OpenSettings();
             return 0;
@@ -981,6 +983,12 @@ private:
             dock_.Refresh();
             RefreshDesktopLevelWatcher();
             if (activePage_ == &dockPage_) {
+                activePage_->Refresh(textRenderingLanguage_);
+                RefreshPage();
+            }
+            return 0;
+        case SidebarChangedMessage:
+            if (activePage_ == &sidebarPage_) {
                 activePage_->Refresh(textRenderingLanguage_);
                 RefreshPage();
             }
@@ -1255,6 +1263,7 @@ private:
             menuBar_.SetWidgetHandler({});
             menuBar_.SetLaunchpadHandler({}, {});
             menuBar_.Shutdown();
+            sidebar_.Shutdown();
             dock_.Shutdown();
             desktopIcons_.Shutdown();
             lume::platform::windows::control_center::StatusStrip::SetMenu(nullptr);
@@ -1395,6 +1404,12 @@ private:
         dock_.SetLanguage(textRenderingLanguage_);
         dock_.SetNotificationAreaReveal([this] { taskbar_.RevealForTray(); });
         dockPage_.SetError(!restored);
+        const bool sidebarRestored = sidebar_.Initialize(instance_, hwnd_, RemakeSettingsPreferencesPath(L"sidebar.json"),
+            [window = hwnd_] { PostMessageW(window, SidebarChangedMessage, 0, 0); },
+            [window = hwnd_] { PostMessageW(window, OpenPageMessage, 7, 0); },
+            [this] { return dock_.Snapshot().pinned; },
+            textRenderingLanguage_);
+        sidebarPage_.SetError(!sidebarRestored);
         menuBar_.SetLanguage(textRenderingLanguage_);
         menuBar_.SetLaunchpadHandler(
             [this] { return dock_.Running() && dock_.Snapshot().launchpadEnabled; },
@@ -1568,6 +1583,7 @@ private:
         island_.SetEnglish(textRenderingLanguage_ == "en");
         lume::platform::windows::TodoSheetWindow::SetLanguage(textRenderingLanguage_);
         dock_.SetLanguage(textRenderingLanguage_);
+        sidebar_.SetLanguage(textRenderingLanguage_);
         menuBar_.SetLanguage(textRenderingLanguage_);
         if (activePage_) activePage_->Refresh(textRenderingLanguage_);
         UpdateSearchLanguage();
@@ -2104,6 +2120,9 @@ private:
                     for (int icon = 0; icon < 3; ++icon)
                         ui_.FillRoundRect(iconLeft + 4.3f + icon * 4.f, iconTop + 7.5f,
                             iconLeft + 7.1f + icon * 4.f, iconTop + 12.5f, .8f, palette.white);
+                } else if (item->page == Page::Sidebar) {
+                    ui_.DrawRoundRect(iconLeft + 3.f, iconTop + 4.f, iconLeft + 17.f, iconTop + 16.f, 1.8f, palette.white, 1.2f);
+                    ui_.FillRoundRect(iconLeft + 4.8f, iconTop + 5.8f, iconLeft + 8.6f, iconTop + 14.2f, 1.f, palette.white);
                 } else if (item->page == Page::DesktopIcons) {
                     ui_.DrawRoundRect(iconLeft + 2.7f, iconTop + 3.8f, iconLeft + 17.3f, iconTop + 14.2f, 1.8f, palette.white, 1.25f);
                     for (float dy : {5.8f, 9.2f})
@@ -3337,6 +3356,7 @@ private:
         if (navigation_.Current() == Page::Taskbar) activePage_ = &taskbarPage_;
         if (navigation_.Current() == Page::MenuBar) activePage_ = &menuBarPage_;
         if (navigation_.Current() == Page::Dock) activePage_ = &dockPage_;
+        if (navigation_.Current() == Page::Sidebar) activePage_ = &sidebarPage_;
         if (navigation_.Current() == Page::DesktopIcons) activePage_ = &desktopIconsPage_;
         if (navigation_.Current() == Page::MouseAppearance) activePage_ = &mouseAppearancePage_;
         if (navigation_.Current() == Page::DesktopWidgets) activePage_ = &desktopWidgetCatalogPage_;
@@ -3540,6 +3560,8 @@ private:
     lume::remake::MenuBarPage menuBarPage_{menuBar_};
     lume::remake::DockController dock_;
     lume::remake::DockPage dockPage_{dock_, materialSettings_};
+    lume::remake::SidebarController sidebar_;
+    lume::remake::SidebarPage sidebarPage_{sidebar_, materialSettings_};
     lume::shell::DesktopIconsSession desktopIcons_{instance_, RemakeSettingsPreferencesPath(L"desktop-icons.json"),
         [this](const std::wstring&, bool) {
             if (activePage_ == &desktopIconsPage_ && IsWindowVisible(hwnd_) && !IsIconic(hwnd_)) {

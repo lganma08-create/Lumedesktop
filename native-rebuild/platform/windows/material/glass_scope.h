@@ -28,6 +28,7 @@ inline constexpr uint32_t Clock=12;         // The time widget, every style.
 inline constexpr uint32_t Pomodoro=13;      // The tomato timer.
 inline constexpr uint32_t Countdown=14;     // The countdown to a day.
 inline constexpr uint32_t Moments=15;       // 时光: photos and videos.
+inline constexpr uint32_t Sidebar=16;       // 侧边栏: left-edge floating app launcher.
 // A widget added with 新建 has a scope of its own, derived from its kind's:
 // slot 0 is the kind's first widget and keeps the number above.
 inline constexpr uint32_t InstanceBase=32,InstancesPerKind=16;
@@ -55,7 +56,7 @@ inline constexpr Name Names[]={
     {Dock,"dock"},{DynamicIsland,"dynamicIsland"},{Calendar,"calendar"},{Notes,"notes"},
     {Organizer,"organizer"},{Radial,"radial"},{Music,"music"},{Weather,"weather"},
     {Almanac,"almanac"},{Performance,"performance"},{TodayTodo,"todayTodo"},{Clock,"clock"},
-    {Pomodoro,"pomodoro"},{Countdown,"countdown"},{Moments,"moments"},
+    {Pomodoro,"pomodoro"},{Countdown,"countdown"},{Moments,"moments"},{Sidebar,"sidebar"},
 };
 constexpr uint32_t FromKey(std::string_view key) {
     for(const auto& name:Names)if(name.key==key)return name.scope;

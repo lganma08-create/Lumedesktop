@@ -37,6 +37,11 @@ inline constexpr Text DockTerms{
     L"Dock 栏美化 启动台 图标 圆角 运行窗口 显示器 反射 动画 材质 快捷键 屏幕边缘 系统托盘 控制中心 桌面右上角状态图标 顶栏",
     L"Dock 列美化 啟動台 圖示 圓角 執行視窗 顯示器 反射 動畫 材質 快捷鍵 螢幕邊緣 系統匣 控制中心 桌面右上角狀態圖示 頂欄",
     L"dock appearance launchpad icons corner radius running windows display reflection animation material shortcut edge notification area control center status icons top right"};
+inline constexpr Text Sidebar{L"侧边栏", L"側邊欄", L"Sidebar"};
+inline constexpr Text SidebarTerms{
+    L"侧边栏 左侧浮窗 应用启动 桌面边缘 液态玻璃 磨砂玻璃 亚克力 圆角 图标 间距 宽度 显示器 触发延迟",
+    L"側邊欄 左側浮窗 應用程式啟動 桌面邊緣 液態玻璃 磨砂玻璃 壓克力 圓角 圖示 間距 寬度 顯示器 觸發延遲",
+    L"sidebar left edge floating launcher apps glass frosted acrylic corner radius icons spacing width display trigger delay"};
 inline constexpr Text IconHiding{L"图标隐藏", L"圖示隱藏", L"Icon hiding"};
 inline constexpr Text DesktopIcons{L"图标美化", L"圖示美化", L"Icon appearance"};
 inline constexpr Text DesktopIconsTerms{

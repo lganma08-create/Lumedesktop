@@ -2,6 +2,7 @@ include_guard(GLOBAL)
 include(cmake/TimeWidget.cmake)
 include(cmake/DesktopWidgets.cmake)
 include(cmake/MenuBar.cmake)
+include(cmake/Sidebar.cmake)
 if(LUME_BUILD_SETTINGS_SHELL_ONLY)
   add_library(lume-installer-shutdown STATIC platform/windows/installer_shutdown.cpp)
   target_include_directories(lume-installer-shutdown PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -150,6 +151,7 @@ add_executable(LumeSettingsShell WIN32 apps/settings-shell/main.cpp
   apps/settings-shell/performance/performance_page.cpp
   apps/settings-shell/dock/dock_page.cpp
   apps/settings-shell/dock/dock_quick_editor.cpp
+  apps/settings-shell/sidebar/sidebar_page.cpp
   apps/settings-shell/taskbar/taskbar_page.cpp
   apps/settings-shell/desktop_icons/desktop_icons_page.cpp
   apps/settings-shell/mouse/midnight_process.cpp
@@ -188,7 +190,7 @@ if(LUME_BUILD_SETTINGS_SHELL_ONLY)
   include(cmake/SettingsShellNotificationIdentity.cmake)
 endif()
 target_link_libraries(LumeSettingsShell PRIVATE lume-user-storage lume-account-session lume-application-settings-session lume-settings-island
-  lume-settings-materials lume-settings-wallpaper lume-settings-dock lume-settings-taskbar lume-settings-menu-bar lume-settings-time-widget lume-offscreen-liquid-glass
+  lume-settings-materials lume-settings-wallpaper lume-settings-dock lume-settings-sidebar lume-settings-taskbar lume-settings-menu-bar lume-settings-time-widget lume-offscreen-liquid-glass
   lume-desktop-icons-session lume-settings-desktop-widgets lume-wallpaper-thumbnails d2d1 dwrite dwmapi comctl32 comdlg32
   shell32 windowscodecs ole32 crypt32 ws2_32 user32 gdi32 advapi32 winhttp bcrypt lume-cursor-download)
 lume_enable_native_warnings(LumeSettingsShell)
