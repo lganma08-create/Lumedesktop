@@ -11,8 +11,12 @@
 #include <objbase.h>
 #include <wincodec.h>
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
+#include <cstring>
 #include <cwchar>
+#include <filesystem>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -106,6 +110,259 @@ bool HasExtension(const wchar_t* path,const wchar_t* extension) {
 bool NativeAppIcon(const wchar_t* path) {
     return HasExtension(path,L".exe")||HasExtension(path,L".ico");
 }
+std::string LowerAscii(std::string_view text) {
+    std::string out(text);
+    for(char& ch:out) {
+        if(ch>='A'&&ch<='Z')ch=static_cast<char>(ch-'A'+'a');
+    }
+    return out;
+}
+std::wstring LowerWideAscii(std::wstring_view text) {
+    std::wstring out(text);
+    for(wchar_t& ch:out) {
+        if(ch>=L'A'&&ch<=L'Z')ch=static_cast<wchar_t>(ch-L'A'+L'a');
+    }
+    return out;
+}
+std::string NormalizeRelPath(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for(char ch:text) {
+        if(ch=='/')ch='\\';
+        if(ch>='A'&&ch<='Z')ch=static_cast<char>(ch-'A'+'a');
+        out.push_back(ch);
+    }
+    while(!out.empty()&&out.front()=='\\')out.erase(out.begin());
+    return out;
+}
+std::wstring Utf8ToWide(std::string_view text) {
+    if(text.empty())return {};
+    const int needed=MultiByteToWideChar(CP_UTF8,0,text.data(),static_cast<int>(text.size()),nullptr,0);
+    if(needed<=0)return {};
+    std::wstring out(static_cast<std::size_t>(needed),L'\0');
+    MultiByteToWideChar(CP_UTF8,0,text.data(),static_cast<int>(text.size()),out.data(),needed);
+    return out;
+}
+std::string WideToUtf8(std::wstring_view text) {
+    if(text.empty())return {};
+    const int needed=WideCharToMultiByte(CP_UTF8,0,text.data(),static_cast<int>(text.size()),nullptr,0,nullptr,nullptr);
+    if(needed<=0)return {};
+    std::string out(static_cast<std::size_t>(needed),'\0');
+    WideCharToMultiByte(CP_UTF8,0,text.data(),static_cast<int>(text.size()),out.data(),needed,nullptr,nullptr);
+    return out;
+}
+bool ReadManifestUtf8(const std::filesystem::path& filePath,std::string& out) {
+    const HANDLE handle=CreateFileW(filePath.c_str(),GENERIC_READ,
+        FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(handle==INVALID_HANDLE_VALUE)return false;
+    struct Closer { HANDLE h; ~Closer(){CloseHandle(h);} } closer{handle};
+    LARGE_INTEGER size{};
+    if(!GetFileSizeEx(handle,&size)||size.QuadPart<=0||size.QuadPart>512*1024)return false;
+    std::string raw(static_cast<std::size_t>(size.QuadPart),'\0');
+    DWORD read=0;
+    if(!ReadFile(handle,raw.data(),static_cast<DWORD>(raw.size()),&read,nullptr)||read==0)return false;
+    raw.resize(read);
+    if(raw.size()>=2&&static_cast<unsigned char>(raw[0])==0xFF&&static_cast<unsigned char>(raw[1])==0xFE) {
+        const auto wlen=(raw.size()-2)/2;
+        std::wstring wide(wlen,L'\0');
+        std::memcpy(wide.data(),raw.data()+2,wlen*sizeof(wchar_t));
+        out=WideToUtf8(wide);
+        return !out.empty();
+    }
+    if(raw.size()>=3&&static_cast<unsigned char>(raw[0])==0xEF&&
+       static_cast<unsigned char>(raw[1])==0xBB&&static_cast<unsigned char>(raw[2])==0xBF) {
+        raw.erase(0,3);
+    }
+    out=std::move(raw);
+    return true;
+}
+std::string ExtractXmlAttr(std::string_view tag,std::string_view attrName) {
+    const std::string lowerTag=LowerAscii(tag);
+    const std::string needle=LowerAscii(attrName);
+    std::size_t pos=0;
+    while((pos=lowerTag.find(needle,pos))!=std::string::npos) {
+        const bool startOk=(pos==0||std::isspace(static_cast<unsigned char>(lowerTag[pos-1]))||lowerTag[pos-1]==':');
+        std::size_t eq=pos+needle.size();
+        while(eq<lowerTag.size()&&std::isspace(static_cast<unsigned char>(lowerTag[eq])))++eq;
+        if(startOk&&eq<lowerTag.size()&&lowerTag[eq]=='=') {
+            std::size_t q=eq+1;
+            while(q<lowerTag.size()&&std::isspace(static_cast<unsigned char>(lowerTag[q])))++q;
+            if(q<tag.size()&&(tag[q]=='"'||tag[q]=='\'')) {
+                const char quote=tag[q];
+                const std::size_t end=tag.find(quote,q+1);
+                if(end!=std::string_view::npos)return std::string(tag.substr(q+1,end-q-1));
+            }
+        }
+        pos+=needle.size();
+    }
+    return {};
+}
+std::string ExtractXmlElementText(std::string_view xml,std::string_view tagName) {
+    const std::string lower=LowerAscii(xml);
+    const std::string openNeedle="<"+LowerAscii(tagName);
+    std::size_t pos=0;
+    while((pos=lower.find(openNeedle,pos))!=std::string::npos) {
+        const std::size_t after=pos+openNeedle.size();
+        if(after<lower.size()&&(lower[after]=='>'||std::isspace(static_cast<unsigned char>(lower[after])))) {
+            const std::size_t gt=lower.find('>',after);
+            if(gt==std::string::npos)break;
+            if(gt>pos&&lower[gt-1]=='/') { pos=gt+1; continue; }
+            const std::size_t close=lower.find("</",gt+1);
+            if(close!=std::string::npos) {
+                std::string_view body=xml.substr(gt+1,close-gt-1);
+                while(!body.empty()&&std::isspace(static_cast<unsigned char>(body.front())))body.remove_prefix(1);
+                while(!body.empty()&&std::isspace(static_cast<unsigned char>(body.back())))body.remove_suffix(1);
+                return std::string(body);
+            }
+        }
+        pos=after;
+    }
+    return {};
+}
+int ParseTrailingNumber(std::wstring_view text,std::wstring_view prefix) {
+    const auto pos=text.find(prefix);
+    if(pos==std::wstring_view::npos)return 0;
+    std::size_t i=pos+prefix.size();
+    int value=0;
+    while(i<text.size()&&text[i]>=L'0'&&text[i]<=L'9') {
+        value=value*10+static_cast<int>(text[i]-L'0');
+        ++i;
+    }
+    return value;
+}
+std::filesystem::path ResolveBestLogoFile(const std::filesystem::path& packageRoot,
+                                          std::string_view relLogoUtf8,unsigned requestedSide) {
+    std::wstring rel=Utf8ToWide(relLogoUtf8);
+    if(rel.empty())return {};
+    for(wchar_t& ch:rel)if(ch==L'/')ch=L'\\';
+    while(!rel.empty()&&rel.front()==L'\\')rel.erase(rel.begin());
+    const std::filesystem::path full=packageRoot/rel;
+    const std::filesystem::path dir=full.parent_path();
+    const std::wstring stem=full.stem().wstring();
+    const std::wstring ext=full.extension().wstring();
+    if(stem.empty()||ext.empty())return {};
+    const std::wstring stemLower=LowerWideAscii(stem);
+    const std::wstring pattern=(dir/(stem+L"*"+ext)).wstring();
+    WIN32_FIND_DATAW fd{};
+    const HANDLE find=FindFirstFileW(pattern.c_str(),&fd);
+    if(find==INVALID_HANDLE_VALUE) {
+        return GetFileAttributesW(full.c_str())!=INVALID_FILE_ATTRIBUTES?full:std::filesystem::path{};
+    }
+    struct FindCloser { HANDLE h; ~FindCloser(){FindClose(h);} } closer{find};
+    std::filesystem::path best;
+    int bestScore=-100000;
+    do {
+        if(fd.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
+        const std::wstring name(fd.cFileName);
+        const std::wstring lower=LowerWideAscii(name);
+        if(lower.size()<stemLower.size()||lower.compare(0,stemLower.size(),stemLower)!=0)continue;
+        const wchar_t boundary=lower.size()>stemLower.size()?lower[stemLower.size()]:L'\0';
+        if(boundary!=L'.'&&boundary!=L'_')continue;
+        int score=100;
+        if(lower.find(L"contrast-")!=std::wstring::npos)score-=500;
+        if(lower.find(L"altform-unplated")!=std::wstring::npos)score+=1000;
+        else if(lower.find(L"altform-lightunplated")!=std::wstring::npos)score+=600;
+        const int targetSize=ParseTrailingNumber(lower,L"targetsize-");
+        const int scale=ParseTrailingNumber(lower,L"scale-");
+        if(targetSize>0) {
+            score+=400;
+            if(static_cast<unsigned>(targetSize)>=requestedSide)score+=300;
+            score+=std::min(targetSize,512);
+        } else if(scale>0) {
+            score+=200+std::min(scale,400);
+        }
+        if(score>bestScore) {
+            bestScore=score;
+            best=dir/name;
+        }
+    } while(FindNextFileW(find,&fd));
+    if(best.empty()&&GetFileAttributesW(full.c_str())!=INVALID_FILE_ATTRIBUTES)best=full;
+    return best;
+}
+bool LoadImageFile(IWICImagingFactory* factory,const std::filesystem::path& imagePath,Message& message) {
+    Com<IWICBitmapDecoder> decoder;
+    Com<IWICBitmapFrameDecode> frame;
+    if(FAILED(factory->CreateDecoderFromFilename(imagePath.c_str(),nullptr,GENERIC_READ,
+            WICDecodeMetadataCacheOnLoad,decoder.Put()))||
+       FAILED(decoder->GetFrame(0,frame.Put())))return false;
+    UINT width=0,height=0;
+    if(FAILED(frame->GetSize(&width,&height))||!width||!height)return false;
+    const UINT limit=std::min<UINT>(message.requestedSide,static_cast<UINT>(MaxSide));
+    if(width<=limit&&height<=limit)return CopyPixels(factory,frame.value,message);
+    const UINT longest=std::max(width,height);
+    const UINT outW=std::max(1u,(width*limit+longest/2)/longest);
+    const UINT outH=std::max(1u,(height*limit+longest/2)/longest);
+    Com<IWICBitmapScaler> scaler;
+    if(FAILED(factory->CreateBitmapScaler(scaler.Put()))||
+       FAILED(scaler->Initialize(frame.value,outW,outH,WICBitmapInterpolationModeFant)))return false;
+    return CopyPixels(factory,scaler.value,message);
+}
+bool PackagedAppIcon(IWICImagingFactory* factory,const wchar_t* exePath,Message& message) {
+    if(!exePath||!*exePath)return false;
+    std::error_code ec;
+    std::filesystem::path fullPath(exePath);
+    std::filesystem::path dir=fullPath.parent_path();
+    std::filesystem::path packageRoot;
+    for(int depth=0;depth<6&&!dir.empty();++depth) {
+        const auto manifest=dir/L"AppxManifest.xml";
+        if(GetFileAttributesW(manifest.c_str())!=INVALID_FILE_ATTRIBUTES) {
+            packageRoot=dir;
+            break;
+        }
+        const auto parent=dir.parent_path();
+        if(parent==dir)break;
+        dir=parent;
+    }
+    if(packageRoot.empty())return false;
+    std::string manifestXml;
+    if(!ReadManifestUtf8(packageRoot/L"AppxManifest.xml",manifestXml))return false;
+    const auto relPath=std::filesystem::relative(fullPath,packageRoot,ec);
+    const std::string targetRel=ec?std::string{}:NormalizeRelPath(WideToUtf8(relPath.wstring()));
+    const std::string lowerXml=LowerAscii(manifestXml);
+
+    std::vector<std::string> matchedLogos;
+    std::vector<std::string> fallbackLogos;
+    std::size_t pos=0;
+    while((pos=lowerXml.find("<application",pos))!=std::string::npos) {
+        const std::size_t after=pos+12;
+        if(after>=lowerXml.size()||(!std::isspace(static_cast<unsigned char>(lowerXml[after]))&&lowerXml[after]!='>')) {
+            pos=after;
+            continue;
+        }
+        const std::size_t openEnd=lowerXml.find('>',after);
+        if(openEnd==std::string::npos)break;
+        const std::size_t closeTag=lowerXml.find("</application>",openEnd+1);
+        if(closeTag==std::string::npos)break;
+        const std::string_view openTag(manifestXml.data()+pos,openEnd-pos+1);
+        const std::string_view block(manifestXml.data()+openEnd+1,closeTag-(openEnd+1));
+        const std::string blockLower=LowerAscii(block);
+        const std::size_t vePos=blockLower.find("visualelements");
+        if(vePos!=std::string::npos) {
+            const std::size_t veStart=blockLower.rfind('<',vePos);
+            const std::size_t veEnd=blockLower.find('>',vePos);
+            if(veStart!=std::string::npos&&veEnd!=std::string::npos) {
+                const std::string_view veTag(block.data()+veStart,veEnd-veStart+1);
+                const std::string l44=ExtractXmlAttr(veTag,"Square44x44Logo");
+                const std::string l150=ExtractXmlAttr(veTag,"Square150x150Logo");
+                const std::string exe=NormalizeRelPath(ExtractXmlAttr(openTag,"Executable"));
+                auto& dst=(!targetRel.empty()&&exe==targetRel)?matchedLogos:fallbackLogos;
+                if(!l44.empty())dst.push_back(l44);
+                if(!l150.empty())dst.push_back(l150);
+            }
+        }
+        pos=closeTag+14;
+    }
+    const std::string propLogo=ExtractXmlElementText(manifestXml,"Logo");
+    if(!propLogo.empty())fallbackLogos.push_back(propLogo);
+
+    std::vector<std::string> candidates=std::move(matchedLogos);
+    candidates.insert(candidates.end(),fallbackLogos.begin(),fallbackLogos.end());
+    for(const auto& relLogo:candidates) {
+        const auto resolved=ResolveBestLogoFile(packageRoot,relLogo,message.requestedSide);
+        if(!resolved.empty()&&LoadImageFile(factory,resolved,message))return true;
+    }
+    return false;
+}
 bool InternetShortcutIcon(IWICImagingFactory* factory,Message& message) {
     constexpr auto section=L"InternetShortcut";
     wchar_t icon[MaxPath]{};
@@ -141,12 +398,14 @@ bool ExtractImage(IWICImagingFactory* factory,Message& message) {
             // The Shell image list can wrap undersized app icons in a faint
             // square. Read the actual resource, retaining custom icon indices.
             if(hasCustom&&ResourceIcon(factory,icon,index,message))return true;
+            if(!hasCustom&&hasTarget&&NativeAppIcon(target)&&PackagedAppIcon(factory,target,message))return true;
             if(!hasCustom&&hasTarget&&NativeAppIcon(target)&&ResourceIcon(factory,target,0,message))return true;
             if(ShellImage(factory,message.path,message))return true;
             return hasTarget&&(ShellImage(factory,target,message)||ResourceIcon(factory,target,0,message));
         }
     }
     if(HasExtension(message.path,L".url")&&InternetShortcutIcon(factory,message))return true;
+    if(NativeAppIcon(message.path)&&PackagedAppIcon(factory,message.path,message))return true;
     if(NativeAppIcon(message.path)&&ResourceIcon(factory,message.path,0,message))return true;
     return ShellImage(factory,message.path,message)||ResourceIcon(factory,message.path,0,message);
 }

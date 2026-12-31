@@ -6,6 +6,36 @@ on:
   workflow_dispatch:
 
 jobs:
+  build-icon-host:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build LumeIconHost only
+        shell: cmd
+        run: |
+          set "LOCATOR=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+          for /f "usebackq tokens=*" %%I in (`"%LOCATOR%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%I"
+          call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          set "CC=cl.exe"
+          set "CXX=cl.exe"
+          set "PATH=%VSROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%VSROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
+          pushd native-rebuild
+          cmake --preset settings-shell
+          if errorlevel 1 exit /b 1
+          cmake --build --preset settings-shell --target LumeIconHost
+          if errorlevel 1 exit /b 1
+          popd
+
+      - name: Upload LumeIconHost
+        uses: actions/upload-artifact@v4
+        with:
+          name: lume-icon-host-windows-x64
+          path: build-artifacts/native-rebuild/settings-shell/LumeIconHost.exe
+          if-no-files-found: error
+
   build-windows:
     runs-on: windows-2022
     steps:
