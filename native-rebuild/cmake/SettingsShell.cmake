@@ -156,6 +156,7 @@ add_executable(LumeSettingsShell WIN32 apps/settings-shell/main.cpp
   apps/settings-shell/desktop_icons/desktop_icons_page.cpp
   apps/settings-shell/mouse/midnight_process.cpp
   apps/settings-shell/mouse/shorekeeper_process.cpp
+  apps/settings-shell/mouse/shorekeeper_page.cpp
   apps/settings-shell/mouse/mouse_appearance_controller.cpp
   apps/settings-shell/mouse/mouse_appearance_page.cpp
   platform/windows/cursor_size.cpp

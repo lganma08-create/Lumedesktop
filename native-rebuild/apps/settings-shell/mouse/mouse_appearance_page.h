@@ -10,7 +10,7 @@ namespace lume::remake {
 
 // The two retired Windows packs are still recognized for restoration only.
 inline constexpr std::size_t VisibleCursorPacks = mouse::ThemeCount - 2;
-inline constexpr std::size_t MouseStyleCount = VisibleCursorPacks + 3;
+inline constexpr std::size_t MouseStyleCount = VisibleCursorPacks + 2;
 
 class MouseAppearancePage final : public SettingsPage {
     template<class T> using ComPtr = Microsoft::WRL::ComPtr<T>;

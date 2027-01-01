@@ -12,7 +12,6 @@ namespace lume::remake {
 namespace {
 
 constexpr std::array Themes{
-    mouse::Theme::Shorekeeper,
     mouse::Theme::Midnight,
     mouse::Theme::DeskPet,
     mouse::Theme::Lightning,
@@ -33,7 +32,6 @@ constexpr std::array Themes{
     mouse::Theme::AnimatedDrawn
 };
 constexpr std::array ThemeNames{
-    &labels::Shorekeeper,
     &labels::MouseAppearanceMidnight,
     &labels::DeskPet,
     &labels::MouseAppearanceLightning,
@@ -60,7 +58,6 @@ constexpr unsigned SkinGrid = 4;
 static_assert(SkinGrid * SkinGrid == mouse::CatSkinCount);
 
 const labels::Text& ThemeDescription(mouse::Theme theme) {
-    if (theme == mouse::Theme::Shorekeeper) return labels::ShorekeeperDescription;
     if (theme == mouse::Theme::Midnight) return labels::MouseAppearanceMidnightDescription;
     if (theme == mouse::Theme::DeskPet) return labels::DeskPetDescription;
     if (theme == mouse::Theme::AnimatedDrawn) return labels::MouseAppearanceAnimatedDrawnDescription;
@@ -153,44 +150,13 @@ void MouseAppearancePage::Build() {
         return controller_.ResetSettings(activeTheme_);
     });
     controller_.RequestMidnightPreview();
-    if (activeTheme_ && mouse::IsCompanion(*activeTheme_)) {
+    if (activeTheme_ && mouse::IsCompanion(*activeTheme_) && activeTheme_ != mouse::Theme::Shorekeeper) {
         const auto choices = [this](const auto& names) {
             std::vector<std::wstring> values;
             for (const auto& name : names) values.emplace_back(name.For(language_));
             return values;
         };
         const auto percent = [](int value) { return std::to_wstring(value) + L"%"; };
-        if (activeTheme_ == mouse::Theme::Shorekeeper) {
-            using Sk = mouse::ShorekeeperOptions;
-            const auto& options = controller_.ShorekeeperSettings();
-            const auto commit = [this](auto assign) {
-                return [this, assign](int value) {
-                    auto next = controller_.ShorekeeperSettings();
-                    assign(next, value);
-                    if (!controller_.SetShorekeeperOptions(next)) return false;
-                    RebuildAfterCommit();
-                    return true;
-                };
-            };
-            rows_.Slider(labels::ShorekeeperScale, labels::Empty, labels::Empty, 1, 200, 1,
-                options.modelScalePct, commit([](Sk& next, int v) { next.modelScalePct = v; }), percent);
-            rows_.Switch(labels::ShorekeeperOcclude, options.occludeEnabled,
-                commit([](Sk& next, int v) { next.occludeEnabled = v != 0; }));
-            if (options.occludeEnabled) {
-                rows_.Slider(labels::ShorekeeperOccludeOpacity, labels::Empty, labels::Empty, 5, 100, 1,
-                    options.occludeOpacityPct, commit([](Sk& next, int v) { next.occludeOpacityPct = v; }), percent);
-            }
-            rows_.Switch(labels::MidnightHidePointer, options.hideOsArrow,
-                commit([](Sk& next, int v) { next.hideOsArrow = v != 0; }));
-            rows_.Switch(labels::ShorekeeperButterfly, options.showButterflyCursor,
-                commit([](Sk& next, int v) { next.showButterflyCursor = v != 0; }));
-            rows_.Switch(labels::ShorekeeperTrail, options.showTrail,
-                commit([](Sk& next, int v) { next.showTrail = v != 0; }));
-            rows_.Choice(labels::ShorekeeperEyeMode, choices(labels::ShorekeeperEyeModes),
-                options.eyeLookCamera ? 1 : 0, commit([](Sk& next, int v) { next.eyeLookCamera = v != 0; }));
-            rows_.Action(labels::ShorekeeperRecenter, [this](int) { return controller_.RecenterShorekeeper(); });
-            return;
-        }
         if (activeTheme_ == mouse::Theme::DeskPet) {
             using Desk = mouse::DeskOptions;
             const auto& options = controller_.DeskSettings();

@@ -64,6 +64,11 @@ inline constexpr Text MouseAppearanceDownloadFailed{
 inline constexpr Text MouseAppearanceMidnight{L"午夜黑猫", L"午夜黑貓", L"Midnight"};
 inline constexpr Text MouseAppearanceMidnightDescription{L"跟随鼠标", L"跟隨滑鼠", L"Follows cursor"};
 inline constexpr Text Shorekeeper{L"守岸人", L"守岸人", L"Shorekeeper"};
+inline constexpr Text ShorekeeperNav{L"3D 光标", L"3D 游標", L"3D Cursor"};
+inline constexpr Text ShorekeeperNavTerms{
+    L"守岸人 Shorekeeper 3D光标 实时渲染 Blender 光蝶 鸣潮 3D伴侣 桌宠 星光拖尾 遮挡文字 模型大小",
+    L"守岸人 Shorekeeper 3D游標 即時渲染 Blender 光蝶 鳴潮 3D夥伴 桌寵 星光拖尾 遮擋文字 模型大小",
+    L"shorekeeper 3d cursor realtime blender butterfly wuthering waves companion trail occlude scale"};
 inline constexpr Text ShorekeeperDescription{L"3D 光蝶伴侣", L"3D 光蝶夥伴", L"3D Butterfly"};
 inline constexpr Text ShorekeeperScale{L"模型大小", L"模型大小", L"Model scale"};
 inline constexpr Text ShorekeeperOcclude{L"遮挡文字自动半透", L"遮擋文字自動半透", L"Fade over text"};

@@ -23,6 +23,7 @@
 #include "apps/settings-shell/menu_bar/menu_bar_page.h"
 #include "apps/settings-shell/desktop_icons/desktop_icons_page.h"
 #include "apps/settings-shell/mouse/mouse_appearance_page.h"
+#include "apps/settings-shell/mouse/shorekeeper_page.h"
 #include "apps/settings-shell/mouse/midnight_process.h"
 #include "apps/settings-shell/mouse/shorekeeper_process.h"
 #include "apps/settings-shell/material/material_page.h"
@@ -1012,7 +1013,7 @@ private:
             return 0;
         case MouseAppearanceMessage: {
             mouseAppearanceController_.PumpDownload();
-            if (activePage_ == &mouseAppearancePage_) {
+            if (activePage_ == &mouseAppearancePage_ || activePage_ == &shorekeeperPage_) {
                 activePage_->Refresh(textRenderingLanguage_);
                 activePage_->SetError(mouseAppearanceController_.LastError() !=
                     lume::remake::mouse::Error::None);
@@ -2154,6 +2155,13 @@ private:
                     ui_.SetBrush(palette.white);
                     ui_.target->DrawLine({iconLeft + 10.f, iconTop + 4.f},
                         {iconLeft + 10.f, iconTop + 8.f}, ui_.brush.Get(), 1.25f);
+                } else if (item->page == Page::ShorekeeperCursor) {
+                    // Stylized glowing butterfly / starlight icon
+                    ui_.FillEllipse(iconLeft + 6.8f, iconTop + 8.0f, 3.3f, 2.7f, palette.white);
+                    ui_.FillEllipse(iconLeft + 13.2f, iconTop + 8.0f, 3.3f, 2.7f, palette.white);
+                    ui_.FillEllipse(iconLeft + 7.4f, iconTop + 12.6f, 2.3f, 2.1f, palette.white);
+                    ui_.FillEllipse(iconLeft + 12.6f, iconTop + 12.6f, 2.3f, 2.1f, palette.white);
+                    ui_.FillRoundRect(iconLeft + 9.2f, iconTop + 5.5f, iconLeft + 10.8f, iconTop + 14.8f, .8f, palette.white);
                 } else if (item->page == Page::Todos) {
                     const auto point = [&](float x, float dy) { return D2D1::Point2F(iconLeft + x, iconTop + dy); };
                     ui_.SetBrush(palette.white);
@@ -3399,6 +3407,7 @@ private:
         if (navigation_.Current() == Page::Sidebar) activePage_ = &sidebarPage_;
         if (navigation_.Current() == Page::DesktopIcons) activePage_ = &desktopIconsPage_;
         if (navigation_.Current() == Page::MouseAppearance) activePage_ = &mouseAppearancePage_;
+        if (navigation_.Current() == Page::ShorekeeperCursor) activePage_ = &shorekeeperPage_;
         if (navigation_.Current() == Page::DesktopWidgets) activePage_ = &desktopWidgetCatalogPage_;
         if (navigation_.Current() == Page::Todos) {
             activePage_ = &todoPage_;
@@ -3619,6 +3628,7 @@ private:
         mouseCursorRegistry_, ExecutableDirectory() / L"ui/assets/cursors",
         cursorStorage_};
     lume::remake::MouseAppearancePage mouseAppearancePage_{mouseAppearanceController_};
+    lume::remake::ShorekeeperPage shorekeeperPage_{mouseAppearanceController_};
     lume::remake::TimeWidgetController timeWidget_;
     lume::remake::TimeWidgetPage timeWidgetPage_{timeWidget_, materialSettings_};
     lume::remake::DesktopWidgetController desktopWidgets_;
